@@ -1,5 +1,107 @@
-<!DOCTYPE html><html lang="lt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meteo Generator | AoV prototipas</title><link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"><script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script><style>*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:#142332;color:#e9f1f6}header{padding:12px 18px;font-size:19px;font-weight:700;border-bottom:1px solid #405366}main{display:flex;height:calc(100dvh - 53px)}aside{width:310px;overflow:auto;padding:16px;flex-shrink:0}#map{position:relative;min-width:0;flex:1;background:#cbdde5}label{display:block;margin:15px 0 5px;color:#c3d2e0}input,select,button{font:inherit;padding:9px;border-radius:5px;border:1px solid #62768a;width:100%;margin:3px 0}input,select{background:#22374a;color:white}button{background:#2a6584;color:white;cursor:pointer}button:hover{background:#347e9f}#info{background:#203548;padding:12px;line-height:1.7;margin:12px 0;overflow-wrap:anywhere}.aovlabel{background:transparent;border:0;box-shadow:none;color:#14304d;font-weight:700;text-shadow:0 0 3px white,0 0 3px white,0 0 3px white;white-space:nowrap;text-align:center;pointer-events:none}.hint{font-size:12px;color:#b8c8d6;line-height:1.5}#status{color:#f4c56c;min-height:18px} @media(max-width:650px){main{flex-direction:column-reverse}aside{width:100%;max-height:43dvh}#map{min-height:45dvh}}aside{width:340px;background:#172538}header{background:#101b29}#workspace{flex:1;min-width:0;display:flex;flex-direction:column}#map{flex:1;min-height:290px}#results{background:#101b29;padding:12px 16px;height:32%;min-height:180px;display:flex;flex-direction:column;gap:8px}#output{flex:1;overflow:auto;white-space:pre-wrap;margin:0;background:#09121d;padding:12px;border:1px solid #405366;border-radius:6px;font:13px Consolas,monospace} .bar{display:flex;gap:8px;align-items:center}.bar button{width:auto;margin:0}.chips{display:flex;flex-wrap:wrap;gap:5px}.chips button{width:auto;padding:5px 8px;background:#28486a}.suggest button{text-align:left;background:#22374a}#generate{background:#2563eb;font-weight:bold}details{border-top:1px solid #405366;margin-top:12px;padding-top:10px}summary{cursor:pointer}button:disabled{opacity:.45;cursor:default} .demo{color:#f4c56c;font-size:12px} @media(max-width:650px){main{height:auto;flex-direction:column}aside{width:100%;max-height:none}#workspace{height:80vh}#results{height:35%}}</style><header>ORŲ PRANEŠIMŲ GENERATORIUS V1.0 <small style="font-size:12px;font-weight:400;color:#a9becd">/ MapLibre GL JS · OSM</small></header><main><aside><div class="demo">Meteo.lt · long-term prognozė</div><label for="placequery">Vietovės</label><div id="chips" class="chips"></div><input id="placequery" placeholder="Ieškoti ir pridėti vietovę…" autocomplete="off"><div id="suggest" class="suggest"></div><p class="hint">Spustelėkite miestą; laikydami SHIFT spustelėkite kitus miestus, kad pridėtumėte arba pašalintumėte juos.</p><p class="hint" id="count"></p><button id="clearplaces">Išvalyti pasirinkimą</button><label for="date">Pradžios data (UTC)</label><input type="date" id="date"><label for="hour">Valanda (UTC)</label><select id="hour"></select><div id="local" class="hint"></div><label for="duration">Trukmė</label><select id="duration"><option>6</option><option>12</option><option selected>24</option><option>48</option><option>72</option></select><label><input type="checkbox" id="rain" checked style="width:auto"> Lietaus pataisa</label><button id="generate">Generuoti prognozę</button><details open><summary>Žemėlapis ir AoV</summary><label for="style">Žemėlapio stilius</label><select id="style"><option value="bright">Bright – detalus</option><option value="liberty">Liberty – klasikinis</option><option value="positron">Positron – šviesus</option></select><label for="mode">Tinklelio detalumas</label><select id="mode"><option value="auto">Automatinis pagal mastelį</option></select><label><input id="grid" type="checkbox" checked style="width:auto"> Rodyti AoV tinklelį</label><label><input id="labels" type="checkbox" checked style="width:auto"> Rodyti kodus</label><div id="level" class="hint"></div><label for="query">AoV kodas arba koordinatės</label><input id="query" placeholder="NFEC4 arba 54.6872, 25.2797"><button id="search">Rasti žemėlapyje</button><button id="home">Lietuva</button><div id="mapwarning" class="hint" role="status" style="color:#f4c56c"></div><div id="status" role="status"></div><div id="info">Paspausk žemėlapį, kad pasirinktum AoV.</div><button id="copy" disabled>Kopijuoti kodą</button><button id="kml" disabled>Eksportuoti KML</button><button id="json" disabled>Eksportuoti GeoJSON</button><p class="hint">Numeracija: 4 (ŠV), 1 (ŠR), 3 (PV), 2 (PR). Tinklelis sudarytas geografiniais laipsniais. Žemėlapio projekcija: Web Mercator; poliarinės sritys virš ±85,05° nerodomos. Internetas būtinas žemėlapio fonui ir bibliotekai.</p></details></aside><div id="workspace"><div id="map"></div><section id="results"><div class="bar"><strong style="flex:1">Prognozės rezultatas</strong><button id="copyresult" disabled>Kopijuoti</button><button id="txtresult" disabled>TXT</button></div><div class="demo" id="resultstatus">Paruošta generuoti.</div><pre id="output">Pasirinkite vietoves ir laiką.</pre></section></div></main><script>
-'use strict';const $=id=>document.getElementById(id), LAT='ABCDEFGHJ', LON='ABCDEFGHJKLMNPQRST', MAX=8, LIMIT=85.05112878;let selected=null,depth=0;for(let d=0;d<=MAX;d++){let o=document.createElement('option');o.value=d;o.textContent=`${10/2**d}° × ${10/2**d}° (${d} skaidymai)`;$('mode').append(o)}
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meteo Generator | AoV</title>
+<script>(function(){var t;try{t=(JSON.parse(localStorage.getItem('meteo.settings.v1'))||{}).theme}catch(e){}if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t})()</script>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#142332;--panel:#172538;--head:#101b29;--text:#e9f1f6;--muted:#c3d2e0;--hint:#b8c8d6;--border:#405366;--field:#22374a;--fieldborder:#62768a;--btn:#2a6584;--btnhover:#347e9f;--chip:#28486a;--chiptext:#e9f1f6;--card:#203548;--code:#09121d;--codetext:#e9f1f6;--accent:#2563eb;--warn:#f4c56c;--err:#ff8a80;--mapbg:#cbdde5}
+:root[data-theme=light]{color-scheme:light;--bg:#eef3f7;--panel:#f6f9fc;--head:#fff;--text:#14222f;--muted:#33465a;--hint:#4f6377;--border:#c5d1dc;--field:#fff;--fieldborder:#9fb1c2;--chip:#d9e8f5;--chiptext:#14304d;--card:#e6eef5;--code:#fbfdff;--codetext:#14222f;--warn:#8a5200;--err:#b3261e}
+body{margin:0;font:14px system-ui,sans-serif;background:var(--bg);color:var(--text)}
+body.dragging{user-select:none;cursor:col-resize}
+header{display:flex;align-items:center;justify-content:space-between;height:53px;padding:0 18px;font-size:19px;font-weight:700;border-bottom:1px solid var(--border);background:var(--head)}
+header small{font-size:12px;font-weight:400;color:var(--hint)}
+.theme{display:flex;align-items:center;gap:8px;margin:0;font-size:16px;font-weight:400;color:var(--muted)}
+.switch{position:relative;display:inline-block;width:44px;height:24px}
+.switch input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer;z-index:1}
+.slider{position:absolute;inset:0;background:var(--fieldborder);border-radius:24px;transition:.2s}
+.slider::before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.switch input:checked+.slider{background:var(--btn)}
+.switch input:checked+.slider::before{transform:translateX(20px)}
+.switch input:focus-visible+.slider{outline:2px solid var(--accent);outline-offset:2px}
+main{display:flex;height:calc(100dvh - 53px)}
+aside{width:340px;flex:none;overflow:auto;padding:16px;background:var(--panel)}
+label{display:block;margin:15px 0 5px;color:var(--muted)}
+input,select,button{font:inherit;padding:9px;border-radius:5px;border:1px solid var(--fieldborder);width:100%;margin:3px 0}
+input,select{background:var(--field);color:var(--text)}
+button{background:var(--btn);color:#fff;cursor:pointer}
+button:hover{background:var(--btnhover)}
+button:disabled{opacity:.45;cursor:default}
+#generate{background:var(--accent);font-weight:700}
+details{border-top:1px solid var(--border);margin-top:12px;padding-top:10px}
+summary{cursor:pointer}
+.hint{font-size:12px;color:var(--hint);line-height:1.5}
+.tag{font-size:12px;color:var(--hint)}
+#status{color:var(--warn);min-height:18px}
+#mapwarning{color:var(--warn)!important}
+.aovlabel{background:transparent;border:0;box-shadow:none;color:#14304d;font-weight:700;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;white-space:nowrap;text-align:center;pointer-events:none}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chips button{width:auto;padding:5px 8px;background:var(--chip);color:var(--chiptext)}
+.suggest button{text-align:left;background:var(--field);color:var(--text)}
+.quick{display:flex;gap:6px}
+.quick button{padding:6px 8px;font-size:13px;background:var(--chip);color:var(--chiptext)}
+/* paslėpta: AoV informacija, eksportas ir paaiškinimas */
+#info,#copy,#kml,#json,#json+p{display:none}
+/* darbo sritis */
+#workspace{flex:1;min-width:0;min-height:0;display:flex}
+#workspace.bottom{flex-direction:column}
+#workspace.left,#workspace.right{flex-direction:row}
+#map{position:relative;flex:1;min-width:0;min-height:0;background:var(--mapbg)}
+#splitter{flex:none;background:var(--border);touch-action:none;transition:background .15s}
+#splitter:hover,body.dragging #splitter{background:var(--accent)}
+#workspace.bottom #splitter{height:7px;cursor:row-resize}
+#workspace.left #splitter,#workspace.right #splitter{width:7px;cursor:col-resize}
+#map{order:0}#splitter{order:1}#results{order:2}
+#workspace.left #results{order:0}#workspace.left #map{order:2}
+#results{flex:none;display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;padding:12px 16px;background:var(--head);overflow:hidden}
+#workspace.bottom #results{height:calc(var(--r)*100%);min-height:140px}
+#workspace.left #results,#workspace.right #results{width:calc(var(--r)*100%);min-width:220px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bar strong{flex:1;white-space:nowrap}
+.bar button{width:auto;margin:0}
+.layouts{display:flex}
+.layouts button{border-radius:0;padding:5px 9px;font-size:12px;background:var(--chip);color:var(--chiptext);border-color:var(--border)}
+.layouts button:first-child{border-radius:5px 0 0 5px}
+.layouts button:last-child{border-radius:0 5px 5px 0}
+.layouts button.on{background:var(--btn);color:#fff}
+.rstatus{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--hint)}
+.rstatus.warn{color:var(--warn)}
+.rstatus.err{color:var(--err)}
+.spin{display:inline-block;flex:none;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite}
+.spin[hidden]{display:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+#cards{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.msg{padding:12px;color:var(--hint);border:1px dashed var(--border);border-radius:6px}
+.card{flex:none;border:1px solid var(--border);border-radius:6px;background:var(--code);overflow:hidden}
+.card h3{margin:0;padding:6px 10px;font-size:13px;background:var(--card);border-bottom:1px solid var(--border)}
+.card h3 small{font-weight:400;color:var(--hint)}
+.card pre{margin:0;padding:10px;overflow:auto;font:13px Consolas,monospace;color:var(--codetext)}
+@media(max-width:650px){main{flex-direction:column;height:auto}aside{width:100%}.layouts,#splitter{display:none}#workspace{height:85vh;flex-direction:column!important}#map{order:0!important}#results{order:2!important;width:auto!important;height:40%!important;min-width:0!important}}
+</style>
+</head>
+<body>
+<header><span>METEO GENERATOR · AoV v2.1 <small>/ MapLibre GL JS · OSM</small></span><label class="theme" title="Tamsi / šviesi tema"><span aria-hidden="true">☀</span><span class="switch"><input type="checkbox" id="theme" aria-label="Tamsi tema"><span class="slider"></span></span><span aria-hidden="true">☾</span></label></header>
+<main>
+<aside><div class="tag">Meteo.lt · long-term prognozė</div><label for="placequery">Vietovės</label><div id="chips" class="chips"></div><input id="placequery" placeholder="Ieškoti ir pridėti vietovę…" autocomplete="off"><div id="suggest" class="suggest"></div><p class="hint">Spustelėkite miestą; laikydami SHIFT spustelėkite kitus miestus, kad pridėtumėte arba pašalintumėte juos.</p><p class="hint" id="count"></p><button id="clearplaces">Išvalyti pasirinkimą</button><label for="date">Pradžios data (UTC)</label><input type="date" id="date"><label for="hour">Valanda (UTC)</label><select id="hour"></select><div class="quick"><button id="qnow" type="button">Artimiausia valanda</button><button id="qtom" type="button">Rytoj 00:00Z</button></div><div id="local" class="hint"></div><label for="duration">Trukmė</label><select id="duration"><option>6</option><option>12</option><option selected>24</option><option>48</option><option>72</option></select><label><input type="checkbox" id="rain" checked style="width:auto"> Lietaus pataisa</label><button id="generate">Generuoti prognozę</button><p class="hint">Ctrl+Enter – generuoti · Alt+C – kopijuoti rezultatą</p><details open><summary>Žemėlapis ir AoV</summary><label for="style">Žemėlapio stilius</label><select id="style"><option value="bright">Bright – detalus</option><option value="liberty">Liberty – klasikinis</option><option value="positron">Positron – šviesus</option></select><label for="mode">Tinklelio detalumas</label><select id="mode"><option value="auto">Automatinis pagal mastelį</option></select><label><input id="grid" type="checkbox" checked style="width:auto"> Rodyti AoV tinklelį</label><label><input id="labels" type="checkbox" checked style="width:auto"> Rodyti kodus</label><div id="level" class="hint"></div><label for="query">AoV kodas arba koordinatės</label><input id="query" placeholder="NFEC4 arba 54.6872, 25.2797"><button id="search">Rasti žemėlapyje</button><button id="home">Lietuva</button><div id="mapwarning" class="hint" role="status" style="color:#f4c56c"></div><div id="status" role="status"></div><div id="info">Paspausk žemėlapį, kad pasirinktum AoV.</div><button id="copy" disabled>Kopijuoti kodą</button><button id="kml" disabled>Eksportuoti KML</button><button id="json" disabled>Eksportuoti GeoJSON</button><p class="hint">Numeracija: 4 (ŠV), 1 (ŠR), 3 (PV), 2 (PR). Tinklelis sudarytas geografiniais laipsniais. Žemėlapio projekcija: Web Mercator; poliarinės sritys virš ±85,05° nerodomos. Internetas būtinas žemėlapio fonui ir bibliotekai.</p></details></aside>
+<div id="workspace" class="bottom">
+<div id="map"></div>
+<div id="splitter" role="separator" aria-orientation="horizontal" title="Vilkite, kad pakeistumėte dydį (dukart spustelėkite – atkurti)"></div>
+<section id="results">
+<div class="bar"><strong>Prognozės rezultatas</strong><div class="layouts" role="group" aria-label="Rezultato vieta"><button type="button" data-layout="left" title="Rezultatas kairėje">Kairėje</button><button type="button" data-layout="bottom" title="Rezultatas apačioje">Apačioje</button><button type="button" data-layout="right" title="Rezultatas dešinėje">Dešinėje</button></div><button id="copyresult" disabled>Kopijuoti</button><button id="txtresult" disabled>TXT</button></div>
+<div class="rstatus" id="rstatus"><span class="spin" id="spin" hidden></span><span id="resultstatus">Paruošta generuoti.</span></div>
+<div id="cards"><div class="msg">Pasirinkite vietoves ir laiką.</div></div>
+</section>
+</div>
+</main>
+<script>
+'use strict';let rawText='';const STORE='meteo.settings.v1';
+function readStore(){try{return JSON.parse(localStorage.getItem(STORE))||{}}catch{return{}}}
+const saved=readStore();
+const ui={layout:['left','right','bottom'].includes(saved.layout)?saved.layout:'bottom',ratio:(saved.ratio>=0.15&&saved.ratio<=0.75)?saved.ratio:0.32};const $=id=>document.getElementById(id), LAT='ABCDEFGHJ', LON='ABCDEFGHJKLMNPQRST', MAX=8, LIMIT=85.05112878;let selected=null,depth=0;for(let d=0;d<=MAX;d++){let o=document.createElement('option');o.value=d;o.textContent=`${10/2**d}° × ${10/2**d}° (${d} skaidymai)`;$('mode').append(o)}
 function encode(lat,lon,d){lat=Math.max(-90+1e-10,Math.min(90-1e-10,lat));lon=((lon+180)%360+360)%360-180;let a=Math.floor(Math.abs(lat)/10),b=Math.floor(Math.abs(lon)/10),s=lat>=0?a*10:-(a+1)*10,w=lon>=0?b*10:-(b+1)*10,n=s+10,e=w+10,code=(lat>=0?'N':'S')+LAT[a]+(lon>=0?'E':'W')+LON[b];for(let i=0;i<d;i++){let y=(s+n)/2,x=(w+e)/2,top=lat>=y,right=lon>=x;code+=top?(right?'1':'4'):(right?'2':'3');if(top)s=y;else n=y;if(right)w=x;else e=x}return {code,s,w,n,e}}
 function decode(code){code=code.toUpperCase().trim();if(!/^[NS][A-HJ][EW][A-HJ-NP-T][1-4]{0,8}$/.test(code))throw Error('Neteisingas AoV kodas.');let a=LAT.indexOf(code[1]),b=LON.indexOf(code[3]);if(a<0||b<0)throw Error('Neteisingas AoV kodas.');let s=code[0]==='N'?a*10:-(a+1)*10,w=code[2]==='E'?b*10:-(b+1)*10,n=s+10,e=w+10;for(let c of code.slice(4)){let y=(s+n)/2,x=(w+e)/2;if(c==='1'||c==='4')s=y;else n=y;if(c==='1'||c==='2')w=x;else e=x}return {code,s,w,n,e}}
 if(typeof maplibregl==='undefined'){ $('status').textContent='Nepavyko įkelti MapLibre bibliotekos.'; throw Error('MapLibre unavailable'); }
@@ -32,7 +134,7 @@ $('search').onclick=()=>{try{let q=$('query').value.trim(),c;if(/^[NS]/i.test(q)
 $('query').onkeydown=e=>{if(e.key==='Enter')$('search').click()};$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(selected.code);$('status').textContent='Kodas nukopijuotas.'}catch{ $('query').value=selected.code;$('query').select();$('status').textContent='Kopijuok Ctrl+C.'}};function ring(c){return [[c.w,c.s],[c.e,c.s],[c.e,c.n],[c.w,c.n],[c.w,c.s]]}function save(name,body,type){let u=URL.createObjectURL(new Blob([body],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}$('json').onclick=()=>save(selected.code+'.geojson',JSON.stringify({type:'Feature',properties:{AoV:selected.code},geometry:{type:'Polygon',coordinates:[ring(selected)]}},null,2),'application/geo+json');$('kml').onclick=()=>save(selected.code+'.kml',`<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Placemark><name>${selected.code}</name><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring(selected).map(p=>p.join(',')+',0').join(' ')}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></kml>`,'application/vnd.google-earth.kml+xml');redraw();
 const demoPlaces=[['plunge','Plungė',55.911,21.845],['siauliai','Šiauliai',55.934,23.314],['panevezys','Panevėžys',55.734,24.357],['vilnius','Vilnius',54.687,25.280],['kaunas','Kaunas',54.898,23.904],['klaipeda','Klaipėda',55.704,21.144],['trakai','Trakai',54.637,24.934],['alytus','Alytus',54.397,24.045],['utena','Utena',55.497,25.599],['telsiai','Telšiai',55.983,22.247],['taurage','Tauragė',55.252,22.290],['marijampole','Marijampolė',54.559,23.354],['silute','Šilutė',55.35,21.48],['birzai','Biržai',56.20,24.75],['rokiskis','Rokiškis',55.96,25.59],['druskininkai','Druskininkai',54.02,23.97]];
 let chosen=new Set(), markers=[];const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-function invalidate(){ $('output').textContent='Parametrai pakeisti. Generuokite iš naujo.'; $('copyresult').disabled=$('txtresult').disabled=true; $('generate').disabled=!chosen.size; $('resultstatus').textContent='Paruošta generuoti.'; }
+function invalidate(){showMsg(rawText?'Parametrai pakeisti. Generuokite iš naujo.':'Pasirinkite vietoves ir laiką, tada spauskite „Generuoti prognozę“.');rawText='';$('copyresult').disabled=$('txtresult').disabled=true;$('generate').disabled=!chosen.size;setStatus('Paruošta generuoti.');saveSettings()}
 function toggle(code){if(chosen.has(code))chosen.delete(code);else chosen.add(code);renderPlaces();invalidate();}
 function renderPlaces(){ $('chips').replaceChildren();for(const p of demoPlaces.filter(p=>chosen.has(p[0]))){let b=document.createElement('button');b.textContent=p[1]+' ×';b.onclick=()=>toggle(p[0]);$('chips').append(b)} $('count').textContent=`Pasirinkta: ${chosen.size} · ${demoPlaces.length} pavyzdinių vietovių`; for(const [p,m] of markers){m.style.background=chosen.has(p[0])?'#2563eb':'#fff';m.style.borderColor=chosen.has(p[0])?'#fff':'#334155';m.style.boxShadow=chosen.has(p[0])?'0 0 0 4px #2563eb88':'0 1px 4px #0006';m.setAttribute('aria-pressed',String(chosen.has(p[0])));} }
 function selectOnMap(code,shift){if(shift){toggle(code)}else{chosen.clear();chosen.add(code);renderPlaces();invalidate()}suggest();}
@@ -40,18 +142,58 @@ $('clearplaces').onclick=()=>{chosen.clear();renderPlaces();invalidate();suggest
 function suggest(){ $('suggest').replaceChildren();let q=norm($('placequery').value.trim());if(!q)return;for(const p of demoPlaces.filter(p=>!chosen.has(p[0])&&(norm(p[1]).includes(q)||p[0].includes(q)))){let b=document.createElement('button');b.textContent=p[1];b.onclick=()=>{toggle(p[0]);$('placequery').value='';suggest();map.flyTo({center:[p[3],p[2]],zoom:Math.max(7,map.getZoom())})};$('suggest').append(b)}if(!$('suggest').children.length)$('suggest').textContent='Vietovių nerasta';}
 $('placequery').oninput=suggest;
 for(const p of demoPlaces){let m=document.createElement('button');m.style.cssText='width:15px;height:15px;border:2px solid #334155;border-radius:50%;padding:0;margin:0;background:white;cursor:pointer;box-shadow:0 1px 4px #0006';m.title=p[1];m.setAttribute('aria-label',p[1]);m.addEventListener("mousedown",e=>e.stopPropagation());m.onclick=e=>{e.stopPropagation();selectOnMap(p[0],e.shiftKey);};new maplibregl.Marker({element:m}).setLngLat([p[3],p[2]]).addTo(map);markers.push([p,m]);}
+if(Array.isArray(saved.chosen))for(const c of saved.chosen)if(demoPlaces.some(p=>p[0]===c))chosen.add(c);
+if(['6','12','24','48','72'].includes(String(saved.duration)))$('duration').value=String(saved.duration);
+if(typeof saved.rain==='boolean')$('rain').checked=saved.rain;
 renderPlaces();
 let next=new Date();next.setUTCMinutes(0,0,0);next.setUTCHours(next.getUTCHours()+1);$('date').value=next.toISOString().slice(0,10);for(let i=0;i<24;i++){let o=document.createElement('option');o.value=String(i).padStart(2,'0');o.textContent=o.value+':00Z';$('hour').append(o)}$('hour').value=String(next.getUTCHours()).padStart(2,'0');
 function startDate(){return new Date($('date').value+'T'+$('hour').value+':00:00Z')}
 function updateTime(){let d=startDate();$('local').textContent=isNaN(d)?'Neteisinga data':'Lietuvos laiku: '+d.toLocaleString('lt-LT',{timeZone:'Europe/Vilnius'});invalidate()}
 for(const id of ['date','hour','duration','rain'])$(id).onchange=updateTime;updateTime();
-$('generate').onclick=async()=>{if(!chosen.size){$('resultstatus').textContent='Pasirinkite bent vieną vietovę.';return}if(isNaN(startDate())){$('resultstatus').textContent='Nurodykite datą.';return}
+$('generate').onclick=async()=>{
+if(!chosen.size){setStatus('Pasirinkite bent vieną vietovę.','warn');return}
+if(isNaN(startDate())){setStatus('Nurodykite datą.','warn');return}
 const q=new URLSearchParams({places:[...chosen].join(','),date:$('date').value,hour:Number($('hour').value),hours:$('duration').value,rain:$('rain').checked});
-$('generate').disabled=true;$('resultstatus').textContent='Gaunama prognozė iš Meteo.lt…';
-try{const r=await fetch('/api/prognoze?'+q);const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:'Serverio klaida ('+r.status+')');
-$('output').textContent=j.text;$('resultstatus').textContent=j.warnings&&j.warnings.length?'Įspėjimai: '+j.warnings.join(' | '):'Prognozė parengta (Meteo.lt, long-term).';$('copyresult').disabled=$('txtresult').disabled=false}
-catch(e){$('resultstatus').textContent='Klaida: '+e.message}
-finally{$('generate').disabled=!chosen.size}};
-$('copyresult').onclick=async()=>{try{await navigator.clipboard.writeText($('output').textContent);$('resultstatus').textContent='Nukopijuota.'}catch{let r=document.createRange();r.selectNodeContents($('output'));getSelection().removeAllRanges();getSelection().addRange(r);$('resultstatus').textContent='Paspauskite Ctrl+C.'}};
-$('txtresult').onclick=()=>save('prognoze.txt',$('output').textContent,'text/plain;charset=utf-8');
-</script></html>
+const ctl=new AbortController(),kill=setTimeout(()=>ctl.abort(),90000),wake=setTimeout(()=>setStatus('Serveris pabunda, tai gali užtrukti iki minutės…','',true),4000);
+$('generate').disabled=true;setStatus('Gaunama prognozė iš Meteo.lt…','',true);
+try{const r=await fetch('/api/prognoze?'+q,{signal:ctl.signal});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:'Serverio klaida ('+r.status+')');
+rawText=j.text;renderCards(rawText);$('copyresult').disabled=$('txtresult').disabled=false;
+const w=j.warnings&&j.warnings.length;setStatus(w?'Įspėjimai: '+j.warnings.join(' | '):'Prognozė parengta (Meteo.lt, long-term).',w?'warn':'')}
+catch(e){setStatus(e.name==='AbortError'?'Serveris neatsakė per 90 s. Bandykite dar kartą.':'Klaida: '+e.message,'err')}
+finally{clearTimeout(kill);clearTimeout(wake);$('spin').hidden=true;$('generate').disabled=!chosen.size}};
+$('copyresult').onclick=async()=>{try{await navigator.clipboard.writeText(rawText);setStatus('Nukopijuota.')}catch{const t=document.createElement('textarea');t.value=rawText;document.body.append(t);t.select();try{document.execCommand('copy');setStatus('Nukopijuota.')}catch{setStatus('Nepavyko nukopijuoti – pažymėkite tekstą ir spauskite Ctrl+C.','warn')}t.remove()}};
+$('txtresult').onclick=()=>save('prognoze.txt',rawText,'text/plain;charset=utf-8');
+
+function saveSettings(){try{localStorage.setItem(STORE,JSON.stringify({chosen:[...chosen],duration:$('duration').value,rain:$('rain').checked,layout:ui.layout,ratio:ui.ratio,theme:document.documentElement.dataset.theme}))}catch{}}
+function setStatus(t,kind,busy){$('resultstatus').textContent=t;$('rstatus').className='rstatus'+(kind?' '+kind:'');$('spin').hidden=!busy}
+function showMsg(t){const d=document.createElement('div');d.className='msg';d.textContent=t;$('cards').replaceChildren(d)}
+function placeName(code){const p=demoPlaces.find(x=>x[0]===code);return p?p[1]:code}
+function renderCards(text){const groups=[];for(const line of text.replace(/\s+$/,'').split('\n')){const m=line.match(/^AREAM\/([^/]*)\//);if(m&&(!groups.length||groups[groups.length-1].code!==m[1]))groups.push({code:m[1],lines:[]});if(groups.length)groups[groups.length-1].lines.push(line)}
+if(!groups.length){showMsg('Prognozės eilučių negauta.');return}
+const cards=groups.map(g=>{const s=document.createElement('section'),h=document.createElement('h3'),c=document.createElement('small'),pre=document.createElement('pre');s.className='card';h.append(placeName(g.code),' ');c.textContent=g.code;h.append(c);pre.textContent=g.lines.join('\n').replace(/\s+$/,'');s.append(h,pre);return s});$('cards').replaceChildren(...cards)}
+
+/* išdėstymas ir skirtukas */
+function applyLayout(){const w=$('workspace');w.className=ui.layout;w.style.setProperty('--r',ui.ratio);for(const b of document.querySelectorAll('[data-layout]'))b.classList.toggle('on',b.dataset.layout===ui.layout);$('splitter').setAttribute('aria-orientation',ui.layout==='bottom'?'horizontal':'vertical')}
+for(const b of document.querySelectorAll('[data-layout]'))b.onclick=()=>{ui.layout=b.dataset.layout;applyLayout();saveSettings()};
+const sp=$('splitter');
+sp.onpointerdown=e=>{sp.setPointerCapture(e.pointerId);document.body.classList.add('dragging');e.preventDefault()};
+sp.onpointermove=e=>{if(!sp.hasPointerCapture(e.pointerId))return;const r=$('workspace').getBoundingClientRect();const v=ui.layout==='bottom'?(r.bottom-e.clientY)/r.height:ui.layout==='right'?(r.right-e.clientX)/r.width:(e.clientX-r.left)/r.width;ui.ratio=Math.min(.75,Math.max(.15,v));$('workspace').style.setProperty('--r',ui.ratio)};
+sp.onpointerup=sp.onpointercancel=()=>{document.body.classList.remove('dragging');saveSettings()};
+sp.ondblclick=()=>{ui.ratio=.32;applyLayout();saveSettings()};
+new ResizeObserver(()=>map.resize()).observe($('map'));
+applyLayout();
+
+/* tema */
+const themeBox=$('theme');themeBox.checked=document.documentElement.dataset.theme==='dark';
+themeBox.onchange=()=>{document.documentElement.dataset.theme=themeBox.checked?'dark':'light';saveSettings()};
+
+/* greiti laiko mygtukai */
+function setStart(d){$('date').value=d.toISOString().slice(0,10);$('hour').value=String(d.getUTCHours()).padStart(2,'0');updateTime()}
+$('qnow').onclick=()=>{const d=new Date();d.setUTCMinutes(0,0,0);d.setUTCHours(d.getUTCHours()+1);setStart(d)};
+$('qtom').onclick=()=>{const d=new Date();d.setUTCHours(0,0,0,0);d.setUTCDate(d.getUTCDate()+1);setStart(d)};
+
+/* klavišai */
+document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.key==='Enter'){e.preventDefault();$('generate').click()}else if(e.altKey&&e.code==='KeyC'&&!$('copyresult').disabled){e.preventDefault();$('copyresult').click()}});
+</script>
+</body>
+</html>
